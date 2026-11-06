@@ -14,6 +14,10 @@ const { listingSchema, reviewSchema } = require("./schema.js")
 const Review = require("./models/review.js");
 const { request } = require("http");
 
+const MONGO_URL = "mongodb://localhost:27017/wanderlust";
+
+const listings = require("./routes/listing.js")
+
 app.set("view engine", "ejs")
 app.set("views", path.join(__dirname, "views"))
 
@@ -25,7 +29,7 @@ app.use(express.json());
 
 app.use(express.static(path.join(__dirname, "/public")))
 
-const MONGO_URL = "mongodb://localhost:27017/wanderlust";
+
 
 main()
   .then(() => {
@@ -46,16 +50,7 @@ app.get("/", (req, res) => {
 
 
 
-const validateListing = (req, res, next) => {
-    const { error, value } = listingSchema.validate(req.body, { abortEarly: false })
-    if (error) {
-        let errMsg = error.details.map((el) => el.message).join(",")
-        throw new ExpressError(400, errMsg)
-    } else {
-        next()
-    }
 
-}
 
 const validateReview = (req, res, next) => {
     const { error, value } = reviewSchema.validate(req.body, { abortEarly: false })
@@ -68,60 +63,11 @@ const validateReview = (req, res, next) => {
 
 }
 
-
-
-//Index Route
-app.get("/listings", wrapAsync(async (req, res) => {
-    const allListings = await Listing.find({})
-    res.render("listings/index.ejs", {allListings})
-}))
-
-
-// New Route
-app.get("/listings/new", (req, res) => {
-    res.render("listings/new.ejs")
-})
+app.use("/listings", listings)
 
 
 
-// Show Route 
-app.get("/listings/:id", wrapAsync(async (req, res) => {
-    let {id} = req.params
-    const listing = await Listing.findById(id).populate("reviews")
-    res.render("listings/show.ejs", { listing })
-}))
 
-
-//Create Route
-app.post("/listings", validateListing, wrapAsync(async (req, res, next) => {
-    
-    const newListing = new Listing(value.listing)
-    await newListing.save();
-    res.redirect("/listings")
-}))
-
-//Edit Route
-app.get("/listings/:id/edit", wrapAsync(async(req, res) => {
-    let {id} = req.params
-    const listing = await Listing.findById(id)
-    res.render("listings/edit.ejs", { listing })
-}))
-
-//update route
-app.put("/listings/:id", validateListing, wrapAsync(async (req, res) => {
-    
-    let { id } = req.params
-    await Listing.findByIdAndUpdate(id, { ...req.body.listing })
-    res.redirect(`/listings/${id}`)
-}))
-
-//Delete Route
-app.delete("/listings/:id", wrapAsync(async (req, res) => {
-    let { id } = req.params
-    let Deleted_content= await Listing.findByIdAndDelete(id)
-    console.log(Deleted_content)
-    res.redirect("/listings")
-}))
 
 //reviews---------------
 //Post Route
