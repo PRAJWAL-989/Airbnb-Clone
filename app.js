@@ -1,7 +1,9 @@
 if(process.env.NODE_ENV != "production"){
   require("dotenv").config();
-  console.log(process.env.SECRET)
 }
+
+const dns = require("node:dns");
+dns.setServers(["1.1.1.1", "8.8.8.8"]);
 
 const express = require("express");
 const app = express();
@@ -13,7 +15,7 @@ const ExpressError = require("./utils/ExpressError.js")
 const Review = require("./models/review.js");
 const { request } = require("http");
 
-const MONGO_URL = "mongodb://localhost:27017/wanderlust";
+const dbUrl = process.env.ATLASDB_URL
 
 const listingsRouter = require("./routes/listing.js");
 const reviewRouter = require("./routes/review.js");
@@ -26,6 +28,7 @@ const User = require("./models/user.js")
 
 
 const session = require("express-session");
+const { MongoStore } = require("connect-mongo");
 const flash = require("connect-flash")
 
 
@@ -41,8 +44,23 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, "/public")))
 
 
+const store = MongoStore.create({
+  mongoUrl: dbUrl,
+  crypto: {
+    secret: process.env.SECRET,
+  },
+  touchAfter: 24 * 3600,
+})
+
+store.on("error", () => {
+  console.log("ERROR in MONGO SESSION STORE", err);
+  
+})
+
+
 const sessionOptions = {
-  secret: "mysupersecretcode",
+  store,
+  secret: process.env.SECRET,
   resave: false,
   saveUninitialized: true,
   cookie: {
@@ -53,24 +71,36 @@ const sessionOptions = {
 };
 
 
-main()
-  .then(() => {
-    console.log("connected to DB");
-  })
-  .catch((err) => {
-    console.log(err);
-  });
-
-
 async function main() {
-    await mongoose.connect(MONGO_URL)
+  if (!dbUrl) {
+    throw new Error("ATLASDB_URL is not set. Add your MongoDB Atlas connection string to the environment.");
+  }
+
+  await mongoose.connect(dbUrl)
 }
+
+async function startServer() {
+  try {
+    await main();
+    console.log("connected to DB");
+    app.listen(8080, () => {
+      console.log("Server is running on port 8080");
+    });
+  } catch (err) {
+    console.error("Failed to connect to MongoDB:", err.message);
+    process.exitCode = 1;
+  }
+}
+
+startServer();
 
 
 
 // app.get("/", (req, res) => {
 //   res.send("hi , i am root!!");
 // });
+
+
 
 app.use(session(sessionOptions));
 app.use(flash())
@@ -112,8 +142,3 @@ app.use((err, req, res, next) => {
     const { statusCode = 500, message = "Something went wrong" } = err;
     res.status(statusCode).render("listings/error.ejs", {err});
 })
-
-
-app.listen(8080, () => {
-  console.log("Server is running on port 8080");
-});
