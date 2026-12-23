@@ -27,7 +27,7 @@ Wanderlust is a full-stack Airbnb-style web application for discovering, creatin
 
 ## Live Demo
 
-[[Visit Wanderlust]](https://airbnb-clone-project-ma25.onrender.com/listings)
+[[Link to Live Demo]](https://airbnb-clone-project-ma25.onrender.com/listings)
 
 ## Getting Started
 
